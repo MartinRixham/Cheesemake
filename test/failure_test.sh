@@ -62,6 +62,20 @@ testCompilationErrorAmongManyParallelCompilesStopsTheBuild()
 	assert_output_lacks 'interrupted'
 }
 
+testCompilationErrorAmongCompilesThatTakeTurnsStopsTheBuild()
+{
+	# The failure is long gone by the time the last compile is started.
+	set_cpu_count 2
+	generate_sources src extra
+	break_source src/extra1.c
+
+	run_cheesemake package
+
+	assert_status 1
+	assert_no_file build/src/extra1.o
+	assert_no_file build/bin/greeter
+}
+
 testLinkErrorStopsTheBuild()
 {
 	rm "$PROJECT/test/greeting_test.c"

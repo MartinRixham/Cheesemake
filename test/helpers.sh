@@ -17,6 +17,7 @@ SHUNIT2="${SHUNIT2:-/usr/share/shunit2/shunit2}"
 
 set_up_workspace()
 {
+	ORIGINAL_PATH="$PATH"
 	WORK="$(mktemp -d "${SHUNIT_TMPDIR:-/tmp}/cheesemake.XXXXXX")"
 	PROJECT="$WORK/project"
 	CHEESEMAKE_BIN="$CHEESEMAKE"
@@ -26,6 +27,8 @@ set_up_workspace()
 
 tear_down_workspace()
 {
+	PATH="$ORIGINAL_PATH"
+
 	if [[ -n "${WORK:-}" && -d "$WORK" ]]; then
 		rm -rf "$WORK"
 	fi
@@ -129,6 +132,20 @@ int $2$i(void)
 }
 EOF
 	done
+}
+
+# set_cpu_count <count>
+#
+# Has cheesemake find this many CPUs, whatever the machine really has, until
+# the workspace is torn down.
+set_cpu_count()
+{
+	write "$WORK/bin/nproc" <<EOF
+#! /usr/bin/env bash
+echo $1
+EOF
+	chmod +x "$WORK/bin/nproc"
+	PATH="$WORK/bin:$ORIGINAL_PATH"
 }
 
 # ---------------------------------------------------------------- running

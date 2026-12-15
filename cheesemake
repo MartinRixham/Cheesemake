@@ -12,6 +12,8 @@ RUN_DIR="$(pwd)"
 
 UPDATE_FLAG="$(if cp -u "$0" /dev/null 2> /dev/null; then echo -u; fi)"
 
+MAX_JOBS="$(nproc 2> /dev/null || getconf _NPROCESSORS_ONLN)"
+
 export LD_LIBRARY_PATH=build/lib
 
 map()
@@ -28,13 +30,27 @@ parmap()
 	local pids=()
 	local pid
 	local status
+	local running=0
+	local interrupted=''
 
-	trap : INT
+	trap 'interrupted=1' INT
 
 	while read -r line; do
 		if [[ -n $line ]]; then
+			if [[ $running -ge $MAX_JOBS ]]; then
+				# The status is collected below, along with all the others.
+				wait -n || true
+				running=$((running - 1))
+			fi
+
+			if [[ -n $interrupted ]]; then
+				trap - INT
+				return 130
+			fi
+
 			(trap - INT QUIT; $@ $line) &
 			pids+=($!)
+			running=$((running + 1))
 		fi
 	done
 

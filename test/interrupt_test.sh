@@ -19,6 +19,7 @@ setUp()
 	copy_example executable
 	CHEESEMAKE_PID=''
 	SOURCES_COMPILING="$(find "$PROJECT/src" -name '*.c' | wc -l)"
+	set_cpu_count "$SOURCES_COMPILING"
 
 	write "$WORK/slow-gcc" <<EOF
 #! /usr/bin/env bash
@@ -193,6 +194,18 @@ testInterruptedBuildGoesNoFurther()
 	assert_no_file build/src/greeting.o
 	assert_no_file build/bin/greeter
 	assert_lacks "$(cat "$PROJECT/build/hashes" 2> /dev/null)" 'src/'
+}
+
+testInterruptStartsNoneOfTheCompilesStillWaiting()
+{
+	set_cpu_count 1
+	SOURCES_COMPILING=1
+
+	interrupt_compiles INT group || return
+
+	assert_status 130
+	assertEquals 'compiles started' 1 "$(wc -l < "$WORK/compiling")"
+	assert_nothing_left_running
 }
 
 testBuildAfterAnInterruptCompilesEverything()

@@ -135,4 +135,37 @@ testEveryPhaseRunsInOrderUpToTheOneRequested()
 	assert_before 'gcc -o build/bin/greeter' 'hello world'
 }
 
+testCompileRunsNoMoreCompilesAtOnceThanThereAreCpus()
+{
+	set_cpu_count 3
+	generate_sources src extra
+	mkdir "$WORK/running"
+
+	# Notes how many compiles are running, itself included, as each one starts.
+	write "$WORK/counting-gcc" <<EOF
+#! /usr/bin/env bash
+
+if [[ " \$* " == *" -c "* ]]; then
+	touch "$WORK/running/\$\$"
+	ls "$WORK/running" | wc -l >> "$WORK/counts"
+	sleep 0.1
+	gcc "\$@"
+	status=\$?
+	rm "$WORK/running/\$\$"
+	exit \$status
+fi
+
+exec gcc "\$@"
+EOF
+	chmod +x "$WORK/counting-gcc"
+	edit_recipe ".compiler = \"$WORK/counting-gcc\""
+
+	run_cheesemake compile
+
+	assert_status 0
+	assert_file build/src/extra1.o
+	assert_file "build/src/extra$SOURCES_ENOUGH_TO_OVERLAP.o"
+	assertEquals 'most compiles at once' 3 "$(sort -n "$WORK/counts" | tail -n 1)"
+}
+
 . "$SHUNIT2"
